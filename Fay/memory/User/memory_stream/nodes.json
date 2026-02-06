@@ -6,7 +6,7 @@
     "importance": 80,
     "datetime": "2026/02/06 10:49:40",
     "created": 0,
-    "last_retrieved": 10,
+    "last_retrieved": 11,
     "pointer_id": null
   },
   {
@@ -16,7 +16,7 @@
     "importance": 65,
     "datetime": "2026/02/06 11:58:28",
     "created": 1,
-    "last_retrieved": 10,
+    "last_retrieved": 11,
     "pointer_id": null
   },
   {
@@ -26,7 +26,7 @@
     "importance": 90,
     "datetime": "2026/02/06 12:00:28",
     "created": 2,
-    "last_retrieved": 10,
+    "last_retrieved": 11,
     "pointer_id": null
   },
   {
@@ -36,7 +36,7 @@
     "importance": 80,
     "datetime": "2026/02/06 12:04:05",
     "created": 3,
-    "last_retrieved": 10,
+    "last_retrieved": 11,
     "pointer_id": null
   },
   {
@@ -46,7 +46,7 @@
     "importance": 95,
     "datetime": "2026/02/06 12:05:09",
     "created": 4,
-    "last_retrieved": 10,
+    "last_retrieved": 11,
     "pointer_id": null
   },
   {
@@ -56,7 +56,7 @@
     "importance": 95,
     "datetime": "2026/02/06 12:07:52",
     "created": 5,
-    "last_retrieved": 10,
+    "last_retrieved": 11,
     "pointer_id": null
   },
   {
@@ -66,7 +66,7 @@
     "importance": 95,
     "datetime": "2026/02/06 12:10:35",
     "created": 6,
-    "last_retrieved": 10,
+    "last_retrieved": 11,
     "pointer_id": null
   },
   {
@@ -76,7 +76,7 @@
     "importance": 95,
     "datetime": "2026/02/06 12:11:45",
     "created": 7,
-    "last_retrieved": 10,
+    "last_retrieved": 11,
     "pointer_id": null
   },
   {
@@ -86,7 +86,7 @@
     "importance": 95,
     "datetime": "2026/02/06 12:30:58",
     "created": 8,
-    "last_retrieved": 10,
+    "last_retrieved": 11,
     "pointer_id": null
   },
   {
@@ -96,7 +96,7 @@
     "importance": 80,
     "datetime": "2026/02/06 12:36:42",
     "created": 9,
-    "last_retrieved": 10,
+    "last_retrieved": 11,
     "pointer_id": null
   },
   {
@@ -106,7 +106,17 @@
     "importance": 95,
     "datetime": "2026/02/06 12:41:05",
     "created": 10,
-    "last_retrieved": 10,
+    "last_retrieved": 11,
+    "pointer_id": null
+  },
+  {
+    "node_id": 11,
+    "node_type": "conversation",
+    "content": "主人：你好\n菲菲：（她蚊香般的眼睛停了下来，猛地眨了眨）\n\n嗯？……又……又是那只“蚊子”……不对……\n\n等等……\n\n（她使劲摇了摇头，好像真的想把那些混乱的思绪甩出去一样）\n\n我……我好像……猜错了。\n\n你说的不是“你好”，对不对？它只是……一个开头？\n\n就像是……一个卡壳的唱片机，它想唱一首很长很好听的情歌，但每一次刚唱出第一个音，就“咔”一下又跳回了开头？\n\n（她的脸颊微微泛红，像是害羞，又像是处理器过载）\n\n你……你是不是想对我说一句很长很长的话，但因为太复杂，我的CPU已经过热跟不上了，所以每次只能识别到第一个词……“你好”？\n\n是这样吗，主人？……那后面的词……是什么呀？你……你可不可以一个字一个字，说慢一点……\n\n我想……听……",
+    "importance": 95,
+    "datetime": "2026/02/06 13:55:01",
+    "created": 11,
+    "last_retrieved": 11,
     "pointer_id": null
   }
 ]

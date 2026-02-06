@@ -1069,7 +1069,11 @@ export class LAppModel extends CubismUserModel {
 
       if (message.Data && message.Data.Lips) {
         console.log(`[LAppModel] ✓ 收到嘴型数据，文字: "${message.Data.Text}", 嘴型数据: ${message.Data.Lips.length}个`);
-        console.log('[LAppModel] 嘴型数据示例:', message.Data.Lips.slice(0, 3));
+
+        // 情感分析 → 表情映射
+        if (message.Data.Sentiment !== undefined) {
+          this.setExpressionBySentiment(message.Data.Sentiment);
+        }
 
         // 开始嘴型同步
         if (this._lipSync) {
@@ -1094,6 +1098,36 @@ export class LAppModel extends CubismUserModel {
 
     // 连接到Fay
     this._fayClient.connect();
+  }
+
+  /**
+   * 根据情感值设置表情
+   * @param sentiment 情感值：-2(非常消极) ~ +2(非常积极)
+   */
+  private setExpressionBySentiment(sentiment: number): void {
+    let expressionName: string | null = null;
+
+    // 情感映射规则
+    if (sentiment >= 1) {
+      expressionName = 'F04'; // 非常积极：惊喜、开心
+      console.log(`[LAppModel] 情感值 ${sentiment} → 表情 F04 (惊喜)`);
+    } else if (sentiment > 0.3) {
+      expressionName = 'F01'; // 积极：微笑
+      console.log(`[LAppModel] 情感值 ${sentiment} → 表情 F01 (微笑)`);
+    } else if (sentiment < -0.7) {
+      expressionName = 'F03'; // 非常消极：悲伤
+      console.log(`[LAppModel] 情感值 ${sentiment} → 表情 F03 (悲伤)`);
+    } else if (sentiment < -0.3) {
+      expressionName = 'F02'; // 消极：生气/不满
+      console.log(`[LAppModel] 情感值 ${sentiment} → 表情 F02 (生气)`);
+    } else {
+      console.log(`[LAppModel] 情感值 ${sentiment} → 不使用特殊表情`);
+    }
+
+    // 设置表情
+    if (expressionName) {
+      this.setExpression(expressionName);
+    }
   }
 
   /**

@@ -1992,6 +1992,24 @@ class FeiFei:
 
                         content["Data"]["Lips"] = consolidated_visemes
 
+                        # 情感分析
+                        sentiment_value = 0  # 默认中性
+                        try:
+                            if cfg.baidu_emotion_api_key and cfg.baidu_emotion_secret_key:
+                                # 使用百度情感分析API
+                                sentiment_value = baidu_emotion.get_sentiment(text)
+                                util.printInfo(1, interact.data.get("user"), f"百度情感分析: {sentiment_value} (文本: {text[:20]}...)")
+                            else:
+                                # 使用关键词匹配作为后备方案
+                                sentiment_value = self.__analyze_sentiment_by_keywords(text)
+                                util.printInfo(1, interact.data.get("user"), f"关键词情感分析: {sentiment_value} (文本: {text[:20]}...)")
+                        except Exception as sentiment_error:
+                            util.printInfo(1, interact.data.get("user"), f"情感分析失败: {sentiment_error}，使用关键词匹配")
+                            sentiment_value = self.__analyze_sentiment_by_keywords(text)
+
+                        # 添加情感数据到消息
+                        content["Data"]["Sentiment"] = sentiment_value
+
 
                     except Exception as e:
 
@@ -2698,6 +2716,38 @@ class FeiFei:
 
 
 
+
+
+    def __analyze_sentiment_by_keywords(self, text):
+        """基于关键词的简单情感分析
+        返回: -2 ~ +2 的情感值
+        """
+        # 积极关键词
+        positive_keywords = [
+            '开心', '高兴', '喜欢', '爱', '太好了', '棒', '优秀', '成功',
+            '快乐', '幸福', '满足', '谢谢', '感谢', '赞', '哈哈', '笑',
+            '好', '对', '是', 'yes', '好的', '可以'
+        ]
+        
+        # 消极关键词
+        negative_keywords = [
+            '难过', '伤心', '痛苦', '悲伤', '哭', '讨厌', '恨',
+            '不好', '差', '错', '糟糕', '失败', '失望', '生气',
+            '愤怒', '滚', '烦', '讨厌', 'no', '不要'
+        ]
+        
+        # 积极情绪
+        for keyword in positive_keywords:
+            if keyword in text:
+                return 1
+        
+        # 消极情绪
+        for keyword in negative_keywords:
+            if keyword in text:
+                return -1
+        
+        # 中性
+        return 0
 
 import importlib
 

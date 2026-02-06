@@ -21,6 +21,7 @@ export interface FayMessage {
         IsFirst: number;       // 是否第一句
         IsEnd: number;         // 是否最后一句
         Lips?: LipData[];      // 嘴型数据
+        Sentiment?: number;    // 情感值：-2(非常消极) ~ +2(非常积极)
         [key: string]: any;
     };
     Username: string;
