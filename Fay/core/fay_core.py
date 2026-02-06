@@ -1680,6 +1680,11 @@ class FeiFei:
 
 
                     pygame.mixer.music.play()
+                    # 发送嘴型数据给数字人接口（在播放时才发送）
+                    if "_lipsync_content" in interact.data:
+                        wsa_server.get_instance().add_cmd(interact.data["_lipsync_content"])
+                        util.printInfo(1, interact.data.get("user"), "播放时发送嘴型数据")
+
 
 
 
@@ -1997,10 +2002,9 @@ class FeiFei:
                         util.printInfo(1, interact.data.get("user"),  "唇型数据生成失败")
 
 
-                wsa_server.get_instance().add_cmd(content)
-
-
-                util.printInfo(1, interact.data.get("user"),  "数字人接口发送音频数据成功")
+                # 存储到interact.data中，播放时才发送
+                interact.data["_lipsync_content"] = content
+                util.printInfo(1, interact.data.get("user"), "唇型数据已生成，等待播放时发送")
 
 
 

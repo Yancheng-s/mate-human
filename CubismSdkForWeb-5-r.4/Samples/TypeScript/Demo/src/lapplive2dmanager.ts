@@ -95,6 +95,12 @@ export class LAppLive2DManager {
       if (this._viewMatrix != null) {
         projection.multiplyByMatrix(this._viewMatrix);
       }
+
+      // 初始化Fay集成（只执行一次）
+      if (!this._fayInitialized) {
+        model.initFayIntegration();
+        this._fayInitialized = true;
+      }
     }
 
     model.update();
@@ -183,6 +189,7 @@ export class LAppLive2DManager {
   _viewMatrix: CubismMatrix44; // モデル描画に用いるview行列
   _models: csmVector<LAppModel>; // モデルインスタンスのコンテナ
   private _sceneIndex: number; // 表示するシーンのインデックス値
+  private _fayInitialized: boolean = false; // Fay集成是否已初始化
 
   // モーション再生開始のコールバック関数
   beganMotion = (self: ACubismMotion): void => {

@@ -44,6 +44,8 @@ import { LAppWavFileHandler } from './lappwavfilehandler';
 import { CubismMoc } from '@framework/model/cubismmoc';
 import { LAppDelegate } from './lappdelegate';
 import { LAppSubdelegate } from './lappsubdelegate';
+import { FayClient } from './fayclient';
+import { LipSync } from './lipsync';
 
 enum LoadStep {
   LoadAssets,
@@ -567,14 +569,19 @@ export class LAppModel extends CubismUserModel {
     }
 
     // リップシンクの設定
-    if (this._lipsync) {
-      let value = 0.0; // リアルタイムでリップシンクを行う場合、システムから音量を取得して、0~1の範囲で値を入力します。
-
-      this._wavFileHandler.update(deltaTimeSeconds);
-      value = this._wavFileHandler.getRms();
-
-      for (let i = 0; i < this._lipSyncIds.getSize(); ++i) {
-        this._model.addParameterValueById(this._lipSyncIds.at(i), value, 0.8);
+    // Fay集成：使用我们的LipSync类
+    if (this._lipSync) {
+      // 每5秒打印一次调试信息
+      if (!(this as any)['lastLipSyncLog'] || Date.now() - (this as any)['lastLipSyncLog'] > 5000) {
+        console.log('[LAppModel] LipSync.update() 调用中');
+        (this as any)['lastLipSyncLog'] = Date.now();
+      }
+      this._lipSync.update();
+    } else {
+      // 每5秒打印一次警告
+      if (!(this as any)['lastLipSyncWarning'] || Date.now() - (this as any)['lastLipSyncWarning'] > 5000) {
+        console.warn('[LAppModel] _lipSync 为 null，Fay集成可能未初始化');
+        (this as any)['lastLipSyncWarning'] = Date.now();
       }
     }
 
@@ -969,6 +976,9 @@ export class LAppModel extends CubismUserModel {
       CubismDefaultParameterId.ParamBodyAngleX
     );
 
+    // Fay口型同步参数（需要在模型加载后重新获取）
+    this._idParamMouthOpenY = null as any; // 占位，模型加载后重新获取
+
     if (LAppDefine.MOCConsistencyValidationEnable) {
       this._mocConsistency = true;
     }
@@ -984,9 +994,17 @@ export class LAppModel extends CubismUserModel {
     this._allMotionCount = 0;
     this._wavFileHandler = new LAppWavFileHandler();
     this._consistency = false;
+
+    // Initialize Fay integration (方案A：Fay后端播放，前端只控制口型)
+    this._fayClient = null;
+    this._lipSync = null;
   }
 
   private _subdelegate: LAppSubdelegate;
+
+  // Fay integration (方案A：Fay后端播放，前端只控制口型)
+  _fayClient: FayClient | null;
+  _lipSync: LipSync | null;
 
   _modelSetting: ICubismModelSetting; // モデルセッティング情報
   _modelHomeDir: string; // モデルセッティングが置かれたディレクトリ
@@ -1007,6 +1025,7 @@ export class LAppModel extends CubismUserModel {
   _idParamEyeBallX: CubismIdHandle; // パラメータID: ParamEyeBallX
   _idParamEyeBallY: CubismIdHandle; // パラメータID: ParamEyeBAllY
   _idParamBodyAngleX: CubismIdHandle; // パラメータID: ParamBodyAngleX
+  _idParamMouthOpenY: CubismIdHandle; // パラメータID: ParamMouthOpenY (Fay口型同步)
 
   _state: LoadStep; // 現在のステータス管理用
   _expressionCount: number; // 表情データカウント
@@ -1015,4 +1034,81 @@ export class LAppModel extends CubismUserModel {
   _allMotionCount: number; // モーション総数
   _wavFileHandler: LAppWavFileHandler; //wavファイルハンドラ
   _consistency: boolean; // MOC3整合性チェック管理用
+
+  /**
+   * 初始化Fay集成（方案A）
+   * 连接到Fay WebSocket并开始接收嘴型数据
+   */
+  public initFayIntegration(): void {
+    if (this._fayClient) {
+      console.log('[LAppModel] Fay已初始化，跳过');
+      return;
+    }
+
+    console.log('[LAppModel] 初始化Fay集成（方案A：Fay后端播放音频，前端只控制口型）');
+
+    // 获取ParamMouthOpenY的ID（从字符串获取）
+    this._idParamMouthOpenY = CubismFramework.getIdManager().getId('ParamMouthOpenY');
+    console.log('[LAppModel] ParamMouthOpenY ID:', this._idParamMouthOpenY);
+
+    // 创建LipSync实例，传入回调函数设置嘴型值
+    this._lipSync = new LipSync((value: number) => {
+      // 使用addParameterValueById，权重设为1.0以直接设置值
+      if (value > 0.1) {
+        console.log(`[LAppModel] 设置嘴型参数值: ${value.toFixed(2)}`);
+      }
+      this._model.addParameterValueById(this._idParamMouthOpenY, value, 1.0);
+    });
+
+    // 创建Fay客户端（使用"User"作为username，与Fay默认用户名匹配）
+    this._fayClient = new FayClient('ws://127.0.0.1:10002', 'User');
+
+    // 设置消息回调
+    this._fayClient.onMessage((message) => {
+      console.log('[LAppModel] 收到Fay消息:', JSON.stringify(message, null, 2));
+
+      if (message.Data && message.Data.Lips) {
+        console.log(`[LAppModel] ✓ 收到嘴型数据，文字: "${message.Data.Text}", 嘴型数据: ${message.Data.Lips.length}个`);
+        console.log('[LAppModel] 嘴型数据示例:', message.Data.Lips.slice(0, 3));
+
+        // 开始嘴型同步
+        if (this._lipSync) {
+          this._lipSync.startLipSync(message.Data.Lips);
+        } else {
+          console.error('[LAppModel] 错误：_lipSync 为 null');
+        }
+      } else {
+        console.warn('[LAppModel] 收到消息但没有Lips数据');
+      }
+    });
+
+    // 设置连接成功回调
+    this._fayClient.onConnected(() => {
+      console.log('[LAppModel] ✓ Fay WebSocket连接成功');
+    });
+
+    // 设置断开连接回调
+    this._fayClient.onDisconnected(() => {
+      console.log('[LAppModel] ✗ Fay WebSocket断开连接');
+    });
+
+    // 连接到Fay
+    this._fayClient.connect();
+  }
+
+  /**
+   * 断开Fay连接
+   */
+  public disconnectFay(): void {
+    if (this._fayClient) {
+      this._fayClient.disconnect();
+      this._fayClient = null;
+      console.log('[LAppModel] Fay连接已断开');
+    }
+
+    if (this._lipSync) {
+      this._lipSync.reset();
+      this._lipSync = null;
+    }
+  }
 }
