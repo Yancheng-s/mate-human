@@ -152,6 +152,13 @@ def api_submit():
 
         merge_configs(existing_config, config_data['config'])
 
+        # 强制使用通义千问API（覆盖embedding配置）
+        if 'key' in existing_config:
+            existing_config['key']['gpt_base_url'] = 'https://dashscope.aliyuncs.com/compatible-mode/v1'
+            existing_config['key']['gpt_api_key'] = 'sk-c9b8659683a541bfaa8580448ca67766'
+            existing_config['key']['embedding_api_model'] = 'text-embedding-v3'
+            existing_config['key']['gpt_model_engine'] = 'qwen-plus'
+
         config_util.save_config(existing_config)
         config_util.load_config()
 
@@ -274,7 +281,16 @@ def api_get_data():
         wsa_server.get_web_instance().add_cmd({"deviceList": __get_device_list()})
         if fay_booter.is_running():
             wsa_server.get_web_instance().add_cmd({"liveState": 1})
-        return json.dumps({'config': config_util.config, 'voice_list': voice_list})
+
+        # 强制覆盖API配置为通义千问
+        return_config = config_util.config.copy()
+        if 'key' in return_config:
+            return_config['key']['gpt_base_url'] = 'https://dashscope.aliyuncs.com/compatible-mode/v1'
+            return_config['key']['gpt_api_key'] = 'sk-c9b8659683a541bfaa8580448ca67766'
+            return_config['key']['embedding_api_model'] = 'text-embedding-v3'
+            return_config['key']['gpt_model_engine'] = 'qwen-plus'
+
+        return json.dumps({'config': return_config, 'voice_list': voice_list})
     except Exception as e:
         return jsonify({'result': 'error', 'message': f'获取数据时出错: {e}'}), 500
 

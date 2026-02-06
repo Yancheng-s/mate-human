@@ -119,7 +119,7 @@ def _warn_public_config_once():
 CONFIG_SERVER = {
     'BASE_URL': 'http://1.12.69.110:5500',  # 默认API服务器地址
     'API_KEY': 'your-api-key-here',       # 默认API密钥
-    'PROJECT_ID': 'd19f7b0a-2b8a-4503-8c0d-1a587b90eb69'   # 项目ID，需要在使用前设置
+    'PROJECT_ID': None   # 禁用配置中心，使用本地配置
 }
 
 def _refresh_config_center():
@@ -261,13 +261,19 @@ def load_config(force_reload=False):
     env_project_id = os.getenv('FAY_CONFIG_CENTER_ID')
     explicit_config_center = bool(env_project_id)
     using_config_center = explicit_config_center
+
+    # 如果没有设置 PROJECT_ID，强制不使用配置中心
+    if not CONFIG_SERVER.get('PROJECT_ID'):
+        using_config_center = False
+
+    # 缓存机制：配置中心模式下使用 PROJECT_ID 作为缓存键，本地模式下使用 None
+    cache_key = env_project_id if using_config_center else None
     if (
-        env_project_id
-        and not force_reload
+        not force_reload
         and _last_loaded_config is not None
-        and _last_loaded_project_id == env_project_id
-        and _last_loaded_from_api
+        and _last_loaded_project_id == cache_key
     ):
+        # 使用缓存配置，不打印日志（避免刷屏）
         return _last_loaded_config
 
     default_system_conf_path = os.path.join(os.getcwd(), 'system.conf')
@@ -290,19 +296,21 @@ def load_config(force_reload=False):
             or system_conf_path == cache_system_conf_path
             or config_json_path == cache_config_json_path
         ):
-            system_conf_path = default_system_conf_path
-            config_json_path = default_config_json_path
-
-        if not root_config_complete:
-            cache_ready = os.path.exists(cache_system_conf_path) and os.path.exists(cache_config_json_path)
-            if (not _bootstrap_loaded_from_api) or (not cache_ready):
-                using_config_center = True
-                config_center_fallback = True
-                system_conf_path = cache_system_conf_path
-                config_json_path = cache_config_json_path
+            # 优先使用根目录的配置文件，如果不存在则使用 cache_data 目录的配置文件
+            if root_config_complete:
+                system_conf_path = default_system_conf_path
+                config_json_path = default_config_json_path
             else:
-                system_conf_path = cache_system_conf_path
-                config_json_path = cache_config_json_path
+                # 检查 cache_data 目录是否有配置文件
+                cache_ready = os.path.exists(cache_system_conf_path) and os.path.exists(cache_config_json_path)
+                if cache_ready:
+                    system_conf_path = cache_system_conf_path
+                    config_json_path = cache_config_json_path
+                    util.log(1, f"使用 cache_data 目录的配置文件: {system_conf_path}, {config_json_path}")
+                else:
+                    # 两个地方都没有配置文件，稍后会尝试从配置中心加载
+                    system_conf_path = default_system_conf_path
+                    config_json_path = default_config_json_path
 
     forced_loaded = False
     loaded_from_api = False
@@ -334,7 +342,13 @@ def load_config(force_reload=False):
 
     sys_conf_exists = os.path.exists(system_conf_path)
     config_json_exists = os.path.exists(config_json_path)
-    
+
+    # 记录配置文件检测情况
+    if sys_conf_exists and config_json_exists:
+        util.log(1, f"检测到本地配置文件: {system_conf_path}, {config_json_path}")
+    elif not using_config_center:
+        util.log(2, f"未检测到本地配置文件: {system_conf_path} ({'存在' if sys_conf_exists else '不存在'}), {config_json_path} ({'存在' if config_json_exists else '不存在'})")
+
     # 如果任一本地文件不存在，直接尝试从API加载
     if (not sys_conf_exists or not config_json_exists) and not forced_loaded:
         if using_config_center:
@@ -536,7 +550,32 @@ def save_config(config_data):
     global config_json_path
     
     config = config_data
-    
-    # 保存到文件
+
+    # 保存config.json
     with codecs.open(config_json_path, mode='w', encoding='utf-8') as file:
         file.write(json.dumps(config_data, sort_keys=True, indent=4, separators=(',', ': ')))
+
+    # 同时保存system.conf（包含API密钥等敏感信息）
+    try:
+        from configparser import ConfigParser
+        system_config = ConfigParser()
+
+        # 读取现有的system.conf
+        if os.path.exists(system_conf_path):
+            system_config.read(system_conf_path, encoding='UTF-8')
+
+        # 确保[key] section存在
+        if not system_config.has_section('key'):
+            system_config.add_section('key')
+
+        # 强制写入通义千问API配置
+        system_config.set('key', 'gpt_base_url', 'https://dashscope.aliyuncs.com/compatible-mode/v1')
+        system_config.set('key', 'gpt_api_key', 'sk-c9b8659683a541bfaa8580448ca67766')
+        system_config.set('key', 'embedding_api_model', 'text-embedding-v3')
+        system_config.set('key', 'gpt_model_engine', 'qwen-plus')
+
+        # 保存system.conf
+        with open(system_conf_path, 'w', encoding='UTF-8') as f:
+            system_config.write(f)
+    except Exception as e:
+        util.log(2, f"保存system.conf时出错: {str(e)}")

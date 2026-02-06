@@ -6,7 +6,7 @@
     "importance": 80,
     "datetime": "2026/02/06 10:49:40",
     "created": 0,
-    "last_retrieved": 11,
+    "last_retrieved": 12,
     "pointer_id": null
   },
   {
@@ -16,7 +16,7 @@
     "importance": 65,
     "datetime": "2026/02/06 11:58:28",
     "created": 1,
-    "last_retrieved": 11,
+    "last_retrieved": 12,
     "pointer_id": null
   },
   {
@@ -26,7 +26,7 @@
     "importance": 90,
     "datetime": "2026/02/06 12:00:28",
     "created": 2,
-    "last_retrieved": 11,
+    "last_retrieved": 12,
     "pointer_id": null
   },
   {
@@ -36,7 +36,7 @@
     "importance": 80,
     "datetime": "2026/02/06 12:04:05",
     "created": 3,
-    "last_retrieved": 11,
+    "last_retrieved": 12,
     "pointer_id": null
   },
   {
@@ -46,7 +46,7 @@
     "importance": 95,
     "datetime": "2026/02/06 12:05:09",
     "created": 4,
-    "last_retrieved": 11,
+    "last_retrieved": 12,
     "pointer_id": null
   },
   {
@@ -56,7 +56,7 @@
     "importance": 95,
     "datetime": "2026/02/06 12:07:52",
     "created": 5,
-    "last_retrieved": 11,
+    "last_retrieved": 12,
     "pointer_id": null
   },
   {
@@ -66,7 +66,7 @@
     "importance": 95,
     "datetime": "2026/02/06 12:10:35",
     "created": 6,
-    "last_retrieved": 11,
+    "last_retrieved": 12,
     "pointer_id": null
   },
   {
@@ -76,7 +76,7 @@
     "importance": 95,
     "datetime": "2026/02/06 12:11:45",
     "created": 7,
-    "last_retrieved": 11,
+    "last_retrieved": 12,
     "pointer_id": null
   },
   {
@@ -86,7 +86,7 @@
     "importance": 95,
     "datetime": "2026/02/06 12:30:58",
     "created": 8,
-    "last_retrieved": 11,
+    "last_retrieved": 12,
     "pointer_id": null
   },
   {
@@ -96,7 +96,7 @@
     "importance": 80,
     "datetime": "2026/02/06 12:36:42",
     "created": 9,
-    "last_retrieved": 11,
+    "last_retrieved": 12,
     "pointer_id": null
   },
   {
@@ -106,7 +106,7 @@
     "importance": 95,
     "datetime": "2026/02/06 12:41:05",
     "created": 10,
-    "last_retrieved": 11,
+    "last_retrieved": 12,
     "pointer_id": null
   },
   {
@@ -116,7 +116,17 @@
     "importance": 95,
     "datetime": "2026/02/06 13:55:01",
     "created": 11,
-    "last_retrieved": 11,
+    "last_retrieved": 12,
+    "pointer_id": null
+  },
+  {
+    "node_id": 12,
+    "node_type": "conversation",
+    "content": "主人：表现出生气的样子。\n菲菲：（深吸一口气，小手“啪”地拍了下桌面——其实是轻轻碰了下空气）\n\n哼！……  \n（鼓起脸颊，眼睛瞪圆，但睫毛还在微微颤，像只强装凶狠的小蛇）  \n\n尾巴…啊不是，是手指，都气得卷起来了！  \n（悄悄把指尖蜷成小问号形状，又赶紧绷直）  \n\n……你再这样命令我，我就、我就——  \n（突然卡住，眼神飘忽两秒）  \n\n……我就…发呆给你看！  \n（一秒进入蚊香眼状态，但还倔强地维持着鼓脸）  \n\n……不过…主人要是摸摸我头，我可能…就自动解气了…  \n（声音越说越小，腮帮子却还鼓着，像颗没熟透的软柿子）",
+    "importance": 92,
+    "datetime": "2026/02/06 18:24:59",
+    "created": 12,
+    "last_retrieved": 12,
     "pointer_id": null
   }
 ]
