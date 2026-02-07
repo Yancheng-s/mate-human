@@ -171,25 +171,14 @@ export class LAppView {
 
     // 非同期なのでコールバック関数を作成
     const initBackGroundTexture = (textureInfo: TextureInfo): void => {
-      // ✅ 使用cover模式（填满画布，裁剪多余部分）
+      // ✅ 放大图片，底部贴近屏幕底部
       const imgRatio = textureInfo.width / textureInfo.height;
-      const canvasRatio = width / height;
+      const fheight = height * 1.4;  // 高度为屏幕的1.4倍
+      const fwidth = fheight * imgRatio;  // 宽度按比例计算
 
-      let fwidth: number, fheight: number;
-
-      if (imgRatio > canvasRatio) {
-        // 图片更宽，以高度为准填满
-        fheight = height;
-        fwidth = height * imgRatio;
-      } else {
-        // 图片更高，以宽度为准填满
-        fwidth = width;
-        fheight = width / imgRatio;
-      }
-
-      // 向下移动图片，减少天花板露出（Y轴中心点下移20%）
+      // 向下移动图片，底部贴近屏幕底部
       const x: number = width * 0.5;
-      const y: number = height * 0.7;  // 从0.5改为0.7，向下移动
+      const y: number = height * 0.7;  // Y轴中心点，使底部贴屏幕底
 
       this._back = new LAppSprite(x, y, fwidth, fheight, textureInfo.id);
       this._back.setSubdelegate(this._subdelegate);
@@ -223,8 +212,8 @@ export class LAppView {
     const initDeskTexture = (textureInfo: TextureInfo): void => {
       // 使用固定尺寸（不随屏幕变化）
       const imgRatio = textureInfo.width / textureInfo.height;
-      const displayWidth = 1600;  // 固定宽度（缩小）
-      const displayHeight = displayWidth / imgRatio;  // 高度按比例计算
+      const displayWidth = 900;  // 固定宽度
+      const displayHeight = (displayWidth / imgRatio) * 1.5;  // 高度按比例计算后拉高1.5倍
 
       // 吧台放在底部中间（往下移动100像素）
       const x = width * 0.5;
