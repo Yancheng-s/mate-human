@@ -617,6 +617,15 @@ export class LAppModel extends CubismUserModel {
       return InvalidMotionQueueEntryHandleValue;
     }
 
+    // ========== 验证动作编号范围 ==========
+    const motionCount = this._modelSetting.getMotionCount(group);
+    if (no < 0 || no >= motionCount) {
+      CubismLogError(
+        `[LAppModel] 动作编号超出范围: group="${group}", no=${no}, 总数=${motionCount}`
+      );
+      return InvalidMotionQueueEntryHandleValue;
+    }
+
     const motionFileName = this._modelSetting.getMotionFileName(group, no);
 
     // ex) idle_0
@@ -637,6 +646,15 @@ export class LAppModel extends CubismUserModel {
           }
         })
         .then(arrayBuffer => {
+          // ========== 检查buffer是否有效 ==========
+          if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+            CubismLogError(
+              `[LAppModel] 动作文件为空或加载失败: ${motionFileName}`
+            );
+            this._motionManager.setReservePriority(LAppDefine.PriorityNone);
+            return;
+          }
+
           motion = this.loadMotion(
             arrayBuffer,
             arrayBuffer.byteLength,
@@ -815,6 +833,16 @@ export class LAppModel extends CubismUserModel {
           }
         })
         .then(arrayBuffer => {
+          // ========== 检查buffer是否有效 ==========
+          if (!arrayBuffer || arrayBuffer.byteLength === 0) {
+            CubismLogError(
+              `[LAppModel] 预加载动作文件为空或加载失败: ${motionFileName}`
+            );
+            // 减少总动作计数，避免等待永远不会完成的加载
+            this._allMotionCount--;
+            return;
+          }
+
           const tmpMotion: CubismMotion = this.loadMotion(
             arrayBuffer,
             arrayBuffer.byteLength,
@@ -1053,11 +1081,12 @@ export class LAppModel extends CubismUserModel {
 
     // 创建LipSync实例，传入回调函数设置嘴型值
     this._lipSync = new LipSync((value: number) => {
-      // 使用addParameterValueById，权重设为1.0以直接设置值
+      // ⚠️ 重要：使用 setParameterValueById（绝对设置）而不是 addParameterValueById（相对添加）
+      // 这样可以确保口型同步值覆盖表情设置，防止表情影响嘴型
       if (value > 0.1) {
-        console.log(`[LAppModel] 设置嘴型参数值: ${value.toFixed(2)}`);
+        console.log(`[LipSync] 设置嘴型参数值: ${value.toFixed(2)}`);
       }
-      this._model.addParameterValueById(this._idParamMouthOpenY, value, 1.0);
+      this._model.setParameterValueById(this._idParamMouthOpenY, value);
     });
 
     // 创建Fay客户端（使用"User"作为username，与Fay默认用户名匹配）
@@ -1070,12 +1099,45 @@ export class LAppModel extends CubismUserModel {
       if (message.Data && message.Data.Lips) {
         console.log(`[LAppModel] ✓ 收到嘴型数据，文字: "${message.Data.Text}", 嘴型数据: ${message.Data.Lips.length}个`);
 
-        // 情感分析 → 表情映射
+        // ========== 动作控制：优先级 关键词 > 情感 > 随机 ==========
+        // 1. 优先使用关键词指定动作
+        if (message.Data.MotionNo !== undefined) {
+          const motionGroup = message.Data.MotionGroup || '';
+          const motionCount = this._modelSetting.getMotionCount(motionGroup);
+          console.log(`[LAppModel] 🎯 关键词动作: [组"${motionGroup}", 动作${message.Data.MotionNo}/${motionCount}]`);
+
+          // 验证动作是否已预加载
+          const motionName = `${motionGroup}_${message.Data.MotionNo}`;
+          const isLoaded = this._motions.getValue(motionName) !== null;
+          console.log(`[LAppModel] 动作 ${motionName} 已预加载: ${isLoaded}`);
+
+          if (!isLoaded) {
+            console.warn(`[LAppModel] ⚠️ 动作 ${motionName} 未预加载，尝试动态加载`);
+          }
+
+          this.startMotion(motionGroup, message.Data.MotionNo, LAppDefine.PriorityNormal);
+        }
+        // 2. 没有关键词，使用情感匹配动作
+        else if (message.Data.Sentiment !== undefined) {
+          this.setMotionBySentiment(message.Data.Sentiment);
+        }
+        // 3. 都没有，保持当前的随机待机（不干预）
+
+        // ========== 情感 → 表情映射 ==========
+        // ⚠️ 注意：使用 setParameterValueById（绝对设置）确保口型同步覆盖表情对嘴部的影响
         if (message.Data.Sentiment !== undefined) {
           this.setExpressionBySentiment(message.Data.Sentiment);
         }
 
-        // 开始嘴型同步
+        // ========== 对话结束时的动作复位 ==========
+        if (message.Data.IsEnd === 1) {
+          console.log('[LAppModel] 🔄 对话结束，回到待机状态');
+          // 停止当前非待机动作，回到待机
+          this._motionManager.stopAllMotions();
+          // 待机动作会在update()中自动播放
+        }
+
+        // ========== 嘴型同步 ==========
         if (this._lipSync) {
           this._lipSync.startLipSync(message.Data.Lips);
         } else {
@@ -1127,6 +1189,42 @@ export class LAppModel extends CubismUserModel {
     // 设置表情
     if (expressionName) {
       this.setExpression(expressionName);
+    }
+  }
+
+  /**
+   * 根据情感值设置动作
+   * @param sentiment 情感值：-2(非常消极) ~ +2(非常积极)
+   *
+   * 动作映射（Haru模型）：
+   * - 0: idle（待机）
+   * - 1-26: 各种肢体动作（需要测试每个动作的具体含义）
+   */
+  private setMotionBySentiment(sentiment: number): void {
+    let motionNo: number | null = null;
+    let motionDesc = '';
+
+    // 情感 → 动作映射规则（示例，需要根据实际动作测试调整）
+    if (sentiment >= 1) {
+      motionNo = 4;  // m04: 开心跳跃/庆祝
+      motionDesc = '开心庆祝';
+    } else if (sentiment > 0.3) {
+      motionNo = 1;  // m01: 点头/微笑
+      motionDesc = '积极肯定';
+    } else if (sentiment < -0.7) {
+      motionNo = 15; // m15: 沮丧/低头
+      motionDesc = '悲伤';
+    } else if (sentiment < -0.3) {
+      motionNo = 8;  // m08: 摇头/不满
+      motionDesc = '否定/不满';
+    }
+
+    // 设置动作
+    if (motionNo !== null) {
+      console.log(`[LAppModel] 😊 情感值 ${sentiment} → 动作 ${motionNo} (${motionDesc})`);
+      this.startMotion('', motionNo, LAppDefine.PriorityNormal);
+    } else {
+      console.log(`[LAppModel] 情感值 ${sentiment} → 不使用特殊动作`);
     }
   }
 

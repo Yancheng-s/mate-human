@@ -154,13 +154,88 @@ if platform.system() == "Windows":
 
 
 
-#可以使用自动播报的标记    
+#可以使用自动播报的标记
 
 
 can_auto_play = True
 
 
 auto_play_lock = threading.RLock()
+
+
+# ========== 肢体动作关键词映射配置 ==========
+# 动作编号说明（Haru模型）：
+# 0: idle（待机）
+# 1-26: 各种肢体动作（haru_g_m01 ~ haru_g_m26）
+
+KEYWORD_MOTION_MAP = {
+    # 问候类
+    "你好|您好|欢迎|hello|hi|哈喽|嘿": 1,          # m01: 点头/问候
+    "再见|拜拜|bye|再见啦|goodbye": 7,             # m07: 挥手告别
+
+    # 肯定类
+    "是的|对|正确|好的|嗯|没错|当然": 2,           # m02: 点头确认
+    "没问题|收到|明白了|OK|ok": 3,                 # m03: OK手势/赞同
+
+    # 否定类
+    "不是|不对|错误|不|没有|no": 8,                # m08: 摇头
+
+    # 思考类
+    "让我想想|思考一下|想一想|考虑": 12,            # m12: 托腮思考
+
+    # 道歉类
+    "抱歉|对不起|不好意思|请原谅": 14,              # m14: 鞠躬道歉
+
+    # 惊讶类
+    "哇|天啊|真的吗|什么|竟然|居然": 5,            # m05: 惊讶
+
+    # 胜利/庆祝
+    "成功|完成|做到了|太棒了|厉害|赢了": 6,        # m06: 握拳庆祝/开心
+
+    # 无奈/沮丧
+    "唉|糟糕|完蛋|不行|失败": 15,                  # m15: 低头/摊手
+
+    # 疑问类
+    "什么|怎么|为什么|咋|啊": 9,                   # m09: 疑惑/歪头
+
+    # 感谢类
+    "谢谢|感谢|多谢|Thank": 10,                     # m10: 鞠躬感谢
+
+    # 等待
+    "等一下|稍等|wait|稍后": 11,                   # m11: 等待手势
+
+    # 欢呼/开心
+    "耶|万岁|太好了|棒极了": 13,                   # m13: 欢呼跳跃
+
+    # 其他常用动作
+    "你好呀|嗨|hello there": 16,                   # m16: （待测试含义）
+}
+
+
+def analyze_motion_by_keywords(text: str) -> int:
+    """
+    根据关键词分析文本对应的动作编号
+
+    Args:
+        text: 输入文本
+
+    Returns:
+        int: 动作编号（0表示无匹配，不触发特殊动作）
+    """
+    if not text:
+        return 0
+
+    text_lower = text.lower()
+
+    # 遍历关键词映射表
+    for keywords, motion_no in KEYWORD_MOTION_MAP.items():
+        keyword_list = keywords.split('|')
+        for keyword in keyword_list:
+            if keyword.lower() in text_lower:
+                util.printInfo(1, "MotionAnalyzer", f"关键词 '{keyword}' 匹配 → 动作 {motion_no}")
+                return motion_no
+
+    return 0  # 没有匹配的关键词
 
 
 
@@ -2009,6 +2084,13 @@ class FeiFei:
 
                         # 添加情感数据到消息
                         content["Data"]["Sentiment"] = sentiment_value
+
+                        # ========== 关键词动作检测 ==========
+                        motion_no = analyze_motion_by_keywords(text)
+                        if motion_no > 0:
+                            content["Data"]["MotionNo"] = motion_no
+                            content["Data"]["MotionGroup"] = ""  # Haru模型的动作组名为空字符串
+                            util.printInfo(1, interact.data.get("user"), f"动作触发: MotionNo={motion_no}")
 
 
                     except Exception as e:

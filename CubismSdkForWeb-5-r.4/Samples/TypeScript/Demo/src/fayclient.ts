@@ -22,6 +22,8 @@ export interface FayMessage {
         IsEnd: number;         // 是否最后一句
         Lips?: LipData[];      // 嘴型数据
         Sentiment?: number;    // 情感值：-2(非常消极) ~ +2(非常积极)
+        MotionNo?: number;     // 动作编号（0=idle, 1-26=m01-m26）
+        MotionGroup?: string;  // 动作组名（默认为空字符串""）
         [key: string]: any;
     };
     Username: string;
