@@ -27,6 +27,9 @@ export class LAppView {
     this._programId = null;
     this._back = null;
     this._gear = null;
+    this._desk = null;  // ✅ 前景吧台
+    this._deskEnabled = false;  // ✅ 吧台是否显示
+    this._modelYOffset = 0.0;  // ✅ 模型Y轴偏移量
 
     // タッチ関係のイベント管理
     this._touchManager = new TouchManager();
@@ -36,6 +39,9 @@ export class LAppView {
 
     // 画面の表示の拡大縮小や移動の変換を行う行列
     this._viewMatrix = new CubismViewMatrix();
+
+    // ✅ 保存初始矩阵参数（用于复位）
+    this._initialViewMatrix = new CubismViewMatrix();
   }
 
   /**
@@ -75,6 +81,18 @@ export class LAppView {
       LAppDefine.ViewLogicalMaxBottom,
       LAppDefine.ViewLogicalMaxTop
     );
+
+    // ✅ 保存初始矩阵状态（用于吧台模式关闭时恢复）
+    this._initialViewMatrix.setScreenRect(left, right, bottom, top);
+    this._initialViewMatrix.scale(LAppDefine.ViewScale, LAppDefine.ViewScale);
+    this._initialViewMatrix.setMaxScale(LAppDefine.ViewMaxScale);
+    this._initialViewMatrix.setMinScale(LAppDefine.ViewMinScale);
+    this._initialViewMatrix.setMaxScreenRect(
+      LAppDefine.ViewLogicalMaxLeft,
+      LAppDefine.ViewLogicalMaxRight,
+      LAppDefine.ViewLogicalMaxBottom,
+      LAppDefine.ViewLogicalMaxTop
+    );
   }
 
   /**
@@ -90,6 +108,12 @@ export class LAppView {
 
     this._back.release();
     this._back = null;
+
+    // ✅ 释放吧台资源
+    if (this._desk) {
+      this._desk.release();
+      this._desk = null;
+    }
 
     this._subdelegate.getGlManager().getGl().deleteProgram(this._programId);
     this._programId = null;
@@ -112,9 +136,22 @@ export class LAppView {
 
     const lapplive2dmanager = this._subdelegate.getLive2DManager();
     if (lapplive2dmanager != null) {
-      lapplive2dmanager.setViewMatrix(this._viewMatrix);
+      // ✅ 应用模型Y轴偏移（只在有偏移时才translate）
+      if (this._modelYOffset !== 0.0) {
+        this._viewMatrix.translate(0.0, this._modelYOffset);
+      }
 
+      lapplive2dmanager.setViewMatrix(this._viewMatrix);
       lapplive2dmanager.onUpdate();
+    }
+
+    // ✅ 渲染前景吧台（在模型之后，遮住腿部）
+    if (this._deskEnabled && this._desk) {
+      // 禁用深度测试，确保吧台覆盖在模型上
+      const gl = this._subdelegate.getGlManager().getGl();
+      gl.disable(gl.DEPTH_TEST);
+      this._desk.render(this._programId);
+      gl.enable(gl.DEPTH_TEST);
     }
   }
 
@@ -134,11 +171,26 @@ export class LAppView {
 
     // 非同期なのでコールバック関数を作成
     const initBackGroundTexture = (textureInfo: TextureInfo): void => {
-      const x: number = width * 0.5;
-      const y: number = height * 0.5;
+      // ✅ 使用cover模式（填满画布，裁剪多余部分）
+      const imgRatio = textureInfo.width / textureInfo.height;
+      const canvasRatio = width / height;
 
-      const fwidth = textureInfo.width * 2.0;
-      const fheight = height * 0.95;
+      let fwidth: number, fheight: number;
+
+      if (imgRatio > canvasRatio) {
+        // 图片更宽，以高度为准填满
+        fheight = height;
+        fwidth = height * imgRatio;
+      } else {
+        // 图片更高，以宽度为准填满
+        fwidth = width;
+        fheight = width / imgRatio;
+      }
+
+      // 向下移动图片，减少天花板露出（Y轴中心点下移20%）
+      const x: number = width * 0.5;
+      const y: number = height * 0.7;  // 从0.5改为0.7，向下移动
+
       this._back = new LAppSprite(x, y, fwidth, fheight, textureInfo.id);
       this._back.setSubdelegate(this._subdelegate);
     };
@@ -164,6 +216,28 @@ export class LAppView {
       resourcesPath + imageName,
       false,
       initGearTexture
+    );
+
+    // ✅ 前景吧台画像初期化
+    imageName = LAppDefine.DeskImageName;
+    const initDeskTexture = (textureInfo: TextureInfo): void => {
+      // 使用固定尺寸（不随屏幕变化）
+      const imgRatio = textureInfo.width / textureInfo.height;
+      const displayWidth = 1600;  // 固定宽度（缩小）
+      const displayHeight = displayWidth / imgRatio;  // 高度按比例计算
+
+      // 吧台放在底部中间（往下移动100像素）
+      const x = width * 0.5;
+      const y = displayHeight * 0.5 - 100;  // 底部贴着屏幕底，再往下移100像素
+
+      this._desk = new LAppSprite(x, y, displayWidth, displayHeight, textureInfo.id);
+      this._desk.setSubdelegate(this._subdelegate);
+    };
+
+    textureManager.createTextureFromPngFile(
+      resourcesPath + imageName,
+      false,
+      initDeskTexture
     );
 
     // シェーダーを作成
@@ -272,12 +346,40 @@ export class LAppView {
     return this._deviceToScreen.transformY(deviceY);
   }
 
+  /**
+   * ✅ 切换吧台显示状态
+   */
+  public toggleDesk(): void {
+    this._deskEnabled = !this._deskEnabled;
+
+    if (this._deskEnabled) {
+      // 启用吧台：数字人向下移动
+      this._modelYOffset = -0.3;  // 向下移动0.3单位
+      console.log('[LAppView] ✓ 吧台已启用，数字人下移');
+    } else {
+      // 取消吧台：数字人回到正常位置（比启用时高一点）
+      this._modelYOffset = -0.05;  // 比启用时高0.25
+      console.log('[LAppView] ✗ 吧台已禁用，数字人回到正常位置');
+    }
+  }
+
+  /**
+   * ✅ 检查吧台是否启用
+   */
+  public isDeskEnabled(): boolean {
+    return this._deskEnabled;
+  }
+
   _touchManager: TouchManager; // タッチマネージャー
   _deviceToScreen: CubismMatrix44; // デバイスからスクリーンへの行列
   _viewMatrix: CubismViewMatrix; // viewMatrix
   _programId: WebGLProgram; // シェーダID
   _back: LAppSprite; // 背景画像
   _gear: LAppSprite; // ギア画像
+  _desk: LAppSprite; // ✅ 前景吧台
+  _deskEnabled: boolean; // ✅ 吧台是否启用
+  _modelYOffset: number; // ✅ 模型Y轴偏移
+  _initialViewMatrix: CubismViewMatrix; // ✅ 初始矩阵状态（用于复位）
   _changeModel: boolean; // モデル切り替えフラグ
   _isClick: boolean; // クリック中
   private _subdelegate: LAppSubdelegate;

@@ -20,6 +20,31 @@ window.addEventListener(
     }
 
     LAppDelegate.getInstance().run();
+
+    // ✅ 添加吧台切换按钮事件监听
+    const deskToggleBtn = document.getElementById('desk-toggle') as HTMLButtonElement;
+    if (deskToggleBtn) {
+      deskToggleBtn.addEventListener('click', () => {
+        // 获取第一个 delegate 的 view
+        const delegate = LAppDelegate.getInstance().getSubdelegates().at(0);
+        if (delegate) {
+          const view = delegate.getView();
+          if (view) {
+            view.toggleDesk();
+
+            // 更新按钮样式和文本
+            if (view.isDeskEnabled()) {
+              deskToggleBtn.classList.add('active');
+              deskToggleBtn.textContent = '✓ 吧台开启';
+            } else {
+              deskToggleBtn.classList.remove('active');
+              deskToggleBtn.textContent = '🪑 吧台模式';
+            }
+          }
+        }
+      });
+      console.log('[Main] ✓ 吧台切换按钮已初始化');
+    }
   },
   { passive: true }
 );

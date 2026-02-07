@@ -291,6 +291,13 @@ export class LAppDelegate {
   private _subdelegates: csmVector<LAppSubdelegate>;
 
   /**
+   * ✅ 获取 subdelegates 的公共访问方法
+   */
+  public getSubdelegates(): csmVector<LAppSubdelegate> {
+    return this._subdelegates;
+  }
+
+  /**
    * 登録済みイベントリスナー 関数オブジェクト
    */
   private pointBeganEventListener: (this: Document, ev: PointerEvent) => void;

@@ -36,7 +36,10 @@ export const ViewLogicalMaxTop = 2.0;
 export const ResourcesPath = '../../Resources/';
 
 // モデルの後ろにある背景の画像ファイル
-export const BackImageName = 'back_class_normal.png';
+export const BackImageName = 'nokia_reception_desk.png';
+
+// 前景吧台图片（遮住数字人腿部）
+export const DeskImageName = 'desk_foreground.png';
 
 // 歯車
 export const GearImageName = 'icon_gear.png';
