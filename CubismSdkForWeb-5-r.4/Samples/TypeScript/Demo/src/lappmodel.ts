@@ -1161,6 +1161,10 @@ export class LAppModel extends CubismUserModel {
           // ⚠️ 不要立即停止动作！让当前动作自然播放完成
           // update()会在动作完成后自动启动idle动作
           // this._motionManager.stopAllMotions(); // ❌ 这会立即停止正在播放的动作
+
+          // ✅ 对话结束后恢复开心表情
+          console.log('[LAppModel] 😊 对话结束，恢复开心表情 F01');
+          this.setExpression('F01');
         }
 
         // ========== 嘴型同步 ==========
@@ -1209,7 +1213,9 @@ export class LAppModel extends CubismUserModel {
       expressionName = 'F02'; // 消极：生气/不满
       console.log(`[LAppModel] 情感值 ${sentiment} → 表情 F02 (生气)`);
     } else {
-      console.log(`[LAppModel] 情感值 ${sentiment} → 不使用特殊表情`);
+      // ✅ 中性情感：默认使用微笑表情，避免消极表情残留
+      expressionName = 'F01';
+      console.log(`[LAppModel] 情感值 ${sentiment} → 表情 F01 (默认微笑)`);
     }
 
     // 设置表情

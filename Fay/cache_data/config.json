@@ -19,7 +19,7 @@
         "maxInteractTime": 15,
         "perception": {
             "chat": 10,
-            "follow": 10,
+            "follow": 75,
             "gift": 10,
             "indifferent": 10,
             "join": 10
