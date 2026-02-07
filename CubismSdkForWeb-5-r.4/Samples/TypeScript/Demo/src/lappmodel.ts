@@ -514,6 +514,11 @@ export class LAppModel extends CubismUserModel {
     this._model.loadParameters(); // 前回セーブされた状態をロード
     if (this._motionManager.isFinished()) {
       // モーションの再生がない場合、待機モーションの中からランダムで再生する
+      // 每5秒打印一次调试信息
+      if (!(this as any)['lastIdleLog'] || Date.now() - (this as any)['lastIdleLog'] > 5000) {
+        console.log('[LAppModel] 所有动作已完成，启动随机待机动作');
+        (this as any)['lastIdleLog'] = Date.now();
+      }
       this.startRandomMotion(
         LAppDefine.MotionGroupIdle,
         LAppDefine.PriorityIdle
@@ -523,6 +528,11 @@ export class LAppModel extends CubismUserModel {
         this._model,
         deltaTimeSeconds
       ); // モーションを更新
+      // 每5秒打印一次调试信息
+      if (!(this as any)['lastMotionUpdateLog'] || Date.now() - (this as any)['lastMotionUpdateLog'] > 5000) {
+        console.log(`[LAppModel] 动作更新中: motionUpdated=${motionUpdated}`);
+        (this as any)['lastMotionUpdateLog'] = Date.now();
+      }
     }
     this._model.saveParameters(); // 状態を保存
     //--------------------------------------------------------------------------
@@ -610,11 +620,16 @@ export class LAppModel extends CubismUserModel {
   ): CubismMotionQueueEntryHandle {
     if (priority == LAppDefine.PriorityForce) {
       this._motionManager.setReservePriority(priority);
+      console.log(`[LAppModel] 使用强制优先级: ${priority}`);
     } else if (!this._motionManager.reserveMotion(priority)) {
+      // ========== 优先级不足，无法启动动作 ==========
+      console.error(`[LAppModel] ❌ 优先级不足，无法启动动作: priority=${priority}, group="${group}", no=${no}`);
       if (this._debugMode) {
         LAppPal.printMessage("[APP]can't start motion.");
       }
       return InvalidMotionQueueEntryHandleValue;
+    } else {
+      console.log(`[LAppModel] ✓ 优先级保留成功: priority=${priority}`);
     }
 
     // ========== 验证动作编号范围 ==========
@@ -693,11 +708,16 @@ export class LAppModel extends CubismUserModel {
     if (this._debugMode) {
       LAppPal.printMessage(`[APP]start motion: [${group}_${no}]`);
     }
-    return this._motionManager.startMotionPriority(
+
+    console.log(`[LAppModel] 调用 motionManager.startMotionPriority: group="${group}", no=${no}, priority=${priority}, autoDelete=${autoDelete}`);
+    const motionHandle = this._motionManager.startMotionPriority(
       motion,
       autoDelete,
       priority
     );
+    console.log(`[LAppModel] startMotionPriority 返回: ${motionHandle} ${motionHandle === InvalidMotionQueueEntryHandleValue ? '(失败-1)' : '(成功)'}`);
+
+    return motionHandle;
   }
 
   /**
@@ -1115,7 +1135,13 @@ export class LAppModel extends CubismUserModel {
             console.warn(`[LAppModel] ⚠️ 动作 ${motionName} 未预加载，尝试动态加载`);
           }
 
-          this.startMotion(motionGroup, message.Data.MotionNo, LAppDefine.PriorityNormal);
+          // ========== 启动动作并检查返回值 ==========
+          const motionHandle = this.startMotion(motionGroup, message.Data.MotionNo, LAppDefine.PriorityNormal);
+          if (motionHandle === InvalidMotionQueueEntryHandleValue) {
+            console.error(`[LAppModel] ❌ 动作启动失败: [组"${motionGroup}", 动作${message.Data.MotionNo}]`);
+          } else {
+            console.log(`[LAppModel] ✓ 动作已启动: Handle=${motionHandle}`);
+          }
         }
         // 2. 没有关键词，使用情感匹配动作
         else if (message.Data.Sentiment !== undefined) {
@@ -1131,10 +1157,10 @@ export class LAppModel extends CubismUserModel {
 
         // ========== 对话结束时的动作复位 ==========
         if (message.Data.IsEnd === 1) {
-          console.log('[LAppModel] 🔄 对话结束，回到待机状态');
-          // 停止当前非待机动作，回到待机
-          this._motionManager.stopAllMotions();
-          // 待机动作会在update()中自动播放
+          console.log('[LAppModel] 🔄 对话结束，等待当前动作完成');
+          // ⚠️ 不要立即停止动作！让当前动作自然播放完成
+          // update()会在动作完成后自动启动idle动作
+          // this._motionManager.stopAllMotions(); // ❌ 这会立即停止正在播放的动作
         }
 
         // ========== 嘴型同步 ==========
@@ -1222,7 +1248,15 @@ export class LAppModel extends CubismUserModel {
     // 设置动作
     if (motionNo !== null) {
       console.log(`[LAppModel] 😊 情感值 ${sentiment} → 动作 ${motionNo} (${motionDesc})`);
-      this.startMotion('', motionNo, LAppDefine.PriorityNormal);
+      // 添加动作完成回调，用于调试
+      this.startMotion('', motionNo, LAppDefine.PriorityNormal,
+        () => {
+          console.log(`[LAppModel] ✓ 动作 ${motionNo} (${motionDesc}) 播放完成`);
+        },
+        () => {
+          console.log(`[LAppModel] ▶ 动作 ${motionNo} (${motionDesc}) 开始播放`);
+        }
+      );
     } else {
       console.log(`[LAppModel] 情感值 ${sentiment} → 不使用特殊动作`);
     }
