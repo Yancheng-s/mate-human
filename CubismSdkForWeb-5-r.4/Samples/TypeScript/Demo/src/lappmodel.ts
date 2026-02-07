@@ -407,11 +407,19 @@ export class LAppModel extends CubismUserModel {
 
       const motionGroupCount: number = this._modelSetting.getMotionGroupCount();
 
+      console.log(`[LAppModel] ========== 动作组信息 ==========`);
+      console.log(`[LAppModel] 动作组总数: ${motionGroupCount}`);
+
       // モーションの総数を求める
       for (let i = 0; i < motionGroupCount; i++) {
         group[i] = this._modelSetting.getMotionGroupName(i);
-        this._allMotionCount += this._modelSetting.getMotionCount(group[i]);
+        const motionCount = this._modelSetting.getMotionCount(group[i]);
+        this._allMotionCount += motionCount;
+        console.log(`[LAppModel]   - 动作组 "${group[i]}": ${motionCount}个动作`);
       }
+
+      console.log(`[LAppModel] 动作总数: ${this._allMotionCount}`);
+      console.log(`[LAppModel] ================================`);
 
       // モーションの読み込み
       for (let i = 0; i < motionGroupCount; i++) {
@@ -519,6 +527,8 @@ export class LAppModel extends CubismUserModel {
         console.log('[LAppModel] 所有动作已完成，启动随机待机动作');
         (this as any)['lastIdleLog'] = Date.now();
       }
+      // ✅ 清除保留的优先级，确保Idle动作能够播放
+      this._motionManager.setReservePriority(LAppDefine.PriorityNone);
       this.startRandomMotion(
         LAppDefine.MotionGroupIdle,
         LAppDefine.PriorityIdle
@@ -1122,25 +1132,53 @@ export class LAppModel extends CubismUserModel {
         // ========== 动作控制：优先级 关键词 > 情感 > 随机 ==========
         // 1. 优先使用关键词指定动作
         if (message.Data.MotionNo !== undefined) {
-          const motionGroup = message.Data.MotionGroup || '';
-          const motionCount = this._modelSetting.getMotionCount(motionGroup);
-          console.log(`[LAppModel] 🎯 关键词动作: [组"${motionGroup}", 动作${message.Data.MotionNo}/${motionCount}]`);
+          let motionGroup = message.Data.MotionGroup || '';
+          let motionCount = this._modelSetting.getMotionCount(motionGroup);
 
-          // 验证动作是否已预加载
-          const motionName = `${motionGroup}_${message.Data.MotionNo}`;
-          const isLoaded = this._motions.getValue(motionName) !== null;
-          console.log(`[LAppModel] 动作 ${motionName} 已预加载: ${isLoaded}`);
-
-          if (!isLoaded) {
-            console.warn(`[LAppModel] ⚠️ 动作 ${motionName} 未预加载，尝试动态加载`);
+          // ✅ 如果指定组为空或没有动作，尝试使用 TapBody 组作为fallback
+          if (motionCount === 0) {
+            console.warn(`[LAppModel] ⚠️ 动作组"${motionGroup}"为空，尝试使用TapBody组`);
+            motionGroup = LAppDefine.MotionGroupTapBody;
+            motionCount = this._modelSetting.getMotionCount(motionGroup);
           }
 
-          // ========== 启动动作并检查返回值 ==========
-          const motionHandle = this.startMotion(motionGroup, message.Data.MotionNo, LAppDefine.PriorityNormal);
-          if (motionHandle === InvalidMotionQueueEntryHandleValue) {
-            console.error(`[LAppModel] ❌ 动作启动失败: [组"${motionGroup}", 动作${message.Data.MotionNo}]`);
+          console.log(`[LAppModel] 🎯 关键词动作: [组"${motionGroup}", 动作${message.Data.MotionNo}/${motionCount}]`);
+
+          // 如果还是没有动作，跳过
+          if (motionCount === 0) {
+            console.error(`[LAppModel] ❌ 所有动作组都为空，无法播放动作`);
+            return;
+          }
+
+          // ✅ 验证动作编号是否在有效范围内
+          let targetMotionNo = message.Data.MotionNo;
+          if (targetMotionNo < 0 || targetMotionNo >= motionCount) {
+            console.error(`[LAppModel] ❌ 动作编号越界: ${targetMotionNo}，有效范围: 0-${motionCount - 1}，使用动作0`);
+            targetMotionNo = 0; // 使用第一个动作作为fallback
+          }
+
+          // ✅ 检查是否有动作正在播放，避免频繁切换（仅检查关键词动作）
+          if (!this._motionManager.isFinished()) {
+            console.log(`[LAppModel] 🎬 有动作正在播放中，跳过关键词动作，保持连贯性`);
+            // ✅ 不要return！继续处理表情和嘴型同步
           } else {
-            console.log(`[LAppModel] ✓ 动作已启动: Handle=${motionHandle}`);
+            // 验证动作是否已预加载
+            const motionName = `${motionGroup}_${targetMotionNo}`;
+            const isLoaded = this._motions.getValue(motionName) !== null;
+            console.log(`[LAppModel] 动作 ${motionName} 已预加载: ${isLoaded}`);
+
+            if (!isLoaded) {
+              console.warn(`[LAppModel] ⚠️ 动作 ${motionName} 未预加载，尝试动态加载`);
+            }
+
+            // ========== 启动动作并检查返回值 ==========
+            // ✅ 使用强制优先级，确保关键词动作能够播放（即使动作未预加载）
+            const motionHandle = this.startMotion(motionGroup, targetMotionNo, LAppDefine.PriorityForce);
+            if (motionHandle === InvalidMotionQueueEntryHandleValue) {
+              console.error(`[LAppModel] ❌ 动作启动失败: [组"${motionGroup}", 动作${targetMotionNo}]`);
+            } else {
+              console.log(`[LAppModel] ✓ 动作已启动: Handle=${motionHandle}`);
+            }
           }
         }
         // 2. 没有关键词，使用情感匹配动作
@@ -1228,44 +1266,73 @@ export class LAppModel extends CubismUserModel {
    * 根据情感值设置动作
    * @param sentiment 情感值：-2(非常消极) ~ +2(非常积极)
    *
-   * 动作映射（Haru模型）：
-   * - 0: idle（待机）
-   * - 1-26: 各种肢体动作（需要测试每个动作的具体含义）
+   * 精准映射：每个动作都有明确的使用场景
    */
   private setMotionBySentiment(sentiment: number): void {
     let motionNo: number | null = null;
     let motionDesc = '';
 
-    // 情感 → 动作映射规则（示例，需要根据实际动作测试调整）
-    if (sentiment >= 1) {
-      motionNo = 4;  // m04: 开心跳跃/庆祝
-      motionDesc = '开心庆祝';
-    } else if (sentiment > 0.3) {
-      motionNo = 1;  // m01: 点头/微笑
-      motionDesc = '积极肯定';
-    } else if (sentiment < -0.7) {
-      motionNo = 15; // m15: 沮丧/低头
-      motionDesc = '悲伤';
-    } else if (sentiment < -0.3) {
-      motionNo = 8;  // m08: 摇头/不满
-      motionDesc = '否定/不满';
+    // 获取TapBody组的动作总数
+    const motionCount = this._modelSetting.getMotionCount(LAppDefine.MotionGroupTapBody);
+
+    if (motionCount === 0) {
+      console.log(`[LAppModel] 情感值 ${sentiment} → TapBody组为空，不使用动作`);
+      return;
+    }
+
+    // ✅ 精准映射：根据情感强度和类型选择合适的动作
+    // 动作分类（需要根据实际测试调整）：
+    // m01-m05: 基础动作（点头、微笑等）
+    // m06-m10: 互动动作（庆祝、疑问等）
+    // m11-m15: 思考动作
+    // m16-m20: 情绪化动作（悲伤、开心等）
+    // m21-m26: 特殊动作
+
+    if (sentiment >= 1.5) {
+      // 非常积极：庆祝、欢呼类动作
+      motionNo = this.getRandomMotion([6, 13]); // m06: 庆祝, m13: 欢呼
+      motionDesc = '非常开心（庆祝）';
+    } else if (sentiment >= 0.8) {
+      // 积极：点头、微笑类动作
+      motionNo = this.getRandomMotion([1, 3, 4]); // m01: 点头, m03: 微笑, m04: 开心
+      motionDesc = '开心（点头微笑）';
+    } else if (sentiment >= 0.3) {
+      // 轻微积极：基础肯定动作
+      motionNo = 1; // m01: 点头
+      motionDesc = '肯定（点头）';
+    } else if (sentiment <= -1.5) {
+      // 非常消极：悲伤、沮丧类动作
+      motionNo = this.getRandomMotion([8, 15]); // m08: 摇头, m15: 沮丧
+      motionDesc = '非常消极（沮丧）';
+    } else if (sentiment <= -0.8) {
+      // 消极：否定、不满类动作
+      motionNo = 8; // m08: 摇头
+      motionDesc = '否定（摇头）';
+    } else if (sentiment <= -0.3) {
+      // 轻微消极：轻微不满
+      motionNo = this.getRandomMotion([2, 7]); // m02: 不同意, m07: 皱眉
+      motionDesc = '轻微不满';
+    } else {
+      // 中性：不使用特殊动作，保持Idle状态
+      motionNo = null;
+      motionDesc = '中性';
     }
 
     // 设置动作
-    if (motionNo !== null) {
-      console.log(`[LAppModel] 😊 情感值 ${sentiment} → 动作 ${motionNo} (${motionDesc})`);
-      // 添加动作完成回调，用于调试
-      this.startMotion('', motionNo, LAppDefine.PriorityNormal,
-        () => {
-          console.log(`[LAppModel] ✓ 动作 ${motionNo} (${motionDesc}) 播放完成`);
-        },
-        () => {
-          console.log(`[LAppModel] ▶ 动作 ${motionNo} (${motionDesc}) 开始播放`);
-        }
-      );
+    if (motionNo !== null && motionNo < motionCount) {
+      console.log(`[LAppModel] 😊 情感值 ${sentiment} → 动作 m${String(motionNo).padStart(2, '0')}/${motionCount} (${motionDesc})`);
+      this.startMotion(LAppDefine.MotionGroupTapBody, motionNo, LAppDefine.PriorityForce);
     } else {
-      console.log(`[LAppModel] 情感值 ${sentiment} → 不使用特殊动作`);
+      console.log(`[LAppModel] 情感值 ${sentiment} → ${motionDesc}，保持Idle状态`);
     }
+  }
+
+  /**
+   * 从候选列表中随机选择一个动作编号
+   */
+  private getRandomMotion(candidates: number[]): number {
+    if (candidates.length === 0) return 0;
+    return candidates[Math.floor(Math.random() * candidates.length)];
   }
 
   /**

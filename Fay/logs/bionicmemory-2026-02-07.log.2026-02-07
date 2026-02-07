@@ -1,0 +1,38 @@
+2026-02-07 23:41:59 - INFO - api_embedding_service.py:75 - 从 system.conf 读取配置:
+2026-02-07 23:41:59 - INFO - api_embedding_service.py:76 -   - embedding_api_model: text-embedding-v3
+2026-02-07 23:41:59 - INFO - api_embedding_service.py:77 -   - embedding_api_base_url: https://dashscope.aliyuncs.com/compatible-mode/v1
+2026-02-07 23:41:59 - INFO - api_embedding_service.py:78 -   - embedding_api_key: 已配置
+2026-02-07 23:41:59 - INFO - api_embedding_service.py:115 - API Embedding 服务初始化完成
+2026-02-07 23:41:59 - INFO - api_embedding_service.py:116 - 模型: text-embedding-v3
+2026-02-07 23:41:59 - INFO - api_embedding_service.py:117 - API 地址: https://dashscope.aliyuncs.com/compatible-mode/v1
+2026-02-07 23:41:59 - INFO - api_embedding_service.py:145 - 发送 embedding 请求 (尝试 1/3): 文本长度=15, 预览='dimension_check'
+2026-02-07 23:42:00 - INFO - api_embedding_service.py:156 - 动态获取 embedding 维度: 1024
+2026-02-07 23:42:00 - INFO - api_embedding_service.py:166 - embedding 生成成功
+2026-02-07 23:42:18 - INFO - server.py:713 - server listening on 0.0.0.0:9001
+2026-02-07 23:42:54 - INFO - server.py:264 - connection closed
+2026-02-07 23:42:54 - INFO - server.py:648 - connection open
+2026-02-07 23:43:00 - INFO - server.py:264 - connection closed
+2026-02-07 23:43:02 - INFO - server.py:648 - connection open
+2026-02-07 23:43:17 - INFO - api_embedding_service.py:145 - 发送 embedding 请求 (尝试 1/3): 文本长度=2, 预览='你好'
+2026-02-07 23:43:18 - INFO - api_embedding_service.py:166 - embedding 生成成功
+2026-02-07 23:43:22 - INFO - api_embedding_service.py:145 - 发送 embedding 请求 (尝试 1/3): 文本长度=190, 预览='主人：你好 菲菲：你好呀～主人又来啦！😊   我刚把上一句“你好”的微光，轻轻揉进23:43分的夜色...'
+2026-02-07 23:43:23 - INFO - api_embedding_service.py:166 - embedding 生成成功
+2026-02-07 23:45:52 - INFO - server.py:264 - connection closed
+2026-02-07 23:49:06 - INFO - server.py:648 - connection open
+2026-02-07 23:49:19 - INFO - api_embedding_service.py:145 - 发送 embedding 请求 (尝试 1/3): 文本长度=7, 预览='你喜欢吃什么？'
+2026-02-07 23:49:20 - INFO - api_embedding_service.py:166 - embedding 生成成功
+2026-02-07 23:49:39 - INFO - _base_client.py:1091 - Retrying request to /chat/completions in 0.466261 seconds
+2026-02-07 23:49:47 - INFO - api_embedding_service.py:145 - 发送 embedding 请求 (尝试 1/3): 文本长度=239, 预览='主人：你喜欢吃什么？ 菲菲：（歪头笑，指尖轻轻点点太阳穴）   哎呀～我可是从Github出生的数字...'
+2026-02-07 23:49:48 - INFO - api_embedding_service.py:166 - embedding 生成成功
+2026-02-07 23:54:01 - INFO - server.py:264 - connection closed
+2026-02-07 23:54:28 - INFO - server.py:648 - connection open
+2026-02-07 23:54:32 - INFO - server.py:264 - connection closed
+2026-02-07 23:54:33 - INFO - server.py:648 - connection open
+2026-02-07 23:54:40 - INFO - api_embedding_service.py:145 - 发送 embedding 请求 (尝试 1/3): 文本长度=2, 预览='你好'
+2026-02-07 23:54:41 - INFO - api_embedding_service.py:166 - embedding 生成成功
+2026-02-07 23:54:45 - INFO - api_embedding_service.py:145 - 发送 embedding 请求 (尝试 1/3): 文本长度=195, 预览='主人：你好 菲菲：你好呀～主人又来啦！😊   我刚把上一句“你好”的微光，轻轻叠进23:54分的夜色...'
+2026-02-07 23:54:46 - INFO - api_embedding_service.py:166 - embedding 生成成功
+2026-02-07 23:56:04 - INFO - api_embedding_service.py:145 - 发送 embedding 请求 (尝试 1/3): 文本长度=32, 预览='我们来角色扮演，你扮演诺基亚前台前台员工，给我介绍诺基亚发展史。'
+2026-02-07 23:56:05 - INFO - api_embedding_service.py:166 - embedding 生成成功
+2026-02-07 23:56:27 - INFO - api_embedding_service.py:145 - 发送 embedding 请求 (尝试 1/3): 文本长度=897, 预览='主人：我们来角色扮演，你扮演诺基亚前台前台员工，给我介绍诺基亚发展史。 菲菲：你好呀～主人来啦！😊 ...'
+2026-02-07 23:56:28 - INFO - api_embedding_service.py:166 - embedding 生成成功
