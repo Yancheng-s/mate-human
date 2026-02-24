@@ -6,6 +6,10 @@ A web real-time interactive digital human solution based on Live2D Cubism 5 and 
 
 Mate Human is an open-source project that deeply integrates the Live2D Cubism 5 Web SDK with the Fay digital human AI framework. With this project, you can quickly build web-based digital human applications featuring real-time voice interaction, motion and expression driving, and AI-powered conversational capabilities.
 
+## Demo
+
+![Demo](images/效果展示.png)
+
 ## Technology Stack
 
 - **Live2D Cubism SDK Web 5-r.4** – Industry-leading 2D digital human rendering engine

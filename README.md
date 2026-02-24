@@ -8,6 +8,10 @@
 
 Mate Human 是一个将 Live2D Cubism 5 Web SDK 与 Fay 数字人 AI 框架深度集成的开源项目。通过本项目，您可以快速构建具有实时语音交互、动作表情驱动、AI 智能对话能力的 Web 数字人应用。
 
+## 效果展示
+
+![效果展示](images/效果展示.png)
+
 ## 技术栈
 
 - **Live2D Cubism SDK Web 5-r.4** - 业界领先的 2D 数字人渲染引擎
